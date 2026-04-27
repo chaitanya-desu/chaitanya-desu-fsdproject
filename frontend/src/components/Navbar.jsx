@@ -8,16 +8,19 @@ const Navbar = () => {
   const navigate = useNavigate();
 
   const handleLogout = () => {
-    logout();
-    navigate('/');
+    if (window.confirm('Are you sure you want to log out?')) {
+      logout();
+      navigate('/');
+    }
   };
 
   return (
     <nav className="bg-saffron-600 text-white shadow-lg sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
-          <div className="flex items-center space-x-2 cursor-pointer" onClick={() => navigate(user ? '/dashboard' : '/')}>
-             <span className="font-bold text-2xl tracking-wide">Temple ✨ Darshan</span>
+          <div className="flex items-center space-x-3 cursor-pointer" onClick={() => navigate(user ? '/dashboard' : '/')}>
+             <img src="/logo.png" alt="Ganesh Temple" className="h-10 w-10 object-contain rounded-full bg-white p-1" />
+             <span className="font-bold text-2xl tracking-wide">Ganesh Temple</span>
           </div>
           
           <div className="flex items-center space-x-4">
@@ -28,6 +31,7 @@ const Navbar = () => {
                   <Link to="/admin" className="hover:bg-saffron-700 px-3 py-2 rounded-md transition font-medium">Admin Panel</Link>
                 ) : (
                   <>
+                    <Link to="/dashboard" className="hover:bg-saffron-700 px-3 py-2 rounded-md transition font-medium">Dashboard</Link>
                     <Link to="/book-slot" className="hover:bg-saffron-700 px-3 py-2 rounded-md transition font-medium">Book Slot</Link>
                     <Link to="/my-bookings" className="hover:bg-saffron-700 px-3 py-2 rounded-md transition font-medium">My Bookings</Link>
                   </>

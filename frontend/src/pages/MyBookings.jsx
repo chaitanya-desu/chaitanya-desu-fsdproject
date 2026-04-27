@@ -8,9 +8,12 @@ const MyBookings = () => {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [printingId, setPrintingId] = useState(null);
+  const [allSlots, setAllSlots] = useState([]);
+  const [rescheduleData, setRescheduleData] = useState({ bookingId: null, dateStr: null });
 
   useEffect(() => {
     fetchBookings();
+    fetchSlots();
     
     // Fallback cleanup if afterprint doesn't fire
     const onAfterPrint = () => setPrintingId(null);
@@ -29,11 +32,31 @@ const MyBookings = () => {
     }
   };
 
+  const fetchSlots = async () => {
+    try {
+      const { data } = await axios.get('/slots');
+      setAllSlots(data);
+    } catch (error) {
+      console.error('Failed to load slots');
+    }
+  };
+
   const handlePrint = (id) => {
     setPrintingId(id);
     setTimeout(() => {
       window.print();
     }, 100);
+  };
+
+  const handleReschedule = async (bookingId, newSlotId) => {
+    try {
+      await axios.put(`/bookings/${bookingId}/reschedule`, { newSlotId });
+      toast.success('Booking rescheduled successfully and is pending approval.');
+      setRescheduleData({ bookingId: null, dateStr: null });
+      fetchBookings();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to reschedule');
+    }
   };
 
   if (loading) return <div className="text-center py-20 text-gray-500">Loading your bookings...</div>;
@@ -88,9 +111,15 @@ const MyBookings = () => {
             return (
               <div key={booking._id} id={`ticket-${booking._id}`} className="bg-white rounded-2xl shadow-lg border border-gray-200 overflow-hidden flex flex-col relative group transition hover:-translate-y-1">
                 {/* Ticket Header */}
-                <div className="bg-saffron-600 text-white px-6 py-4 flex justify-between items-center bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4IiBoZWlnaHQ9IjgiPgo8cmVjdCB3aWR0aD0iOCIgaGVpZ2h0PSI4IiBmaWxsPSIjYjQ1MzA5IiBmaWxsLW9wYWNpdHk9IjAuMSI+PC9yZWN0Pgo8cGF0aCBkPSJNMCAwTDggOFpNOCAwTDAgOFoiIHN0cm9rZT0iI2Q5NzcwNiIgc3Ryb2tlLW9wYWNpdHk9IjAuNCI+PC9wYXRoPgo8L3N2Zz4=')]">
-                  <h3 className="font-bold text-lg tracking-wide">E-DARSHAN PASS</h3>
-                  <span className="text-xs bg-white text-saffron-700 px-2 py-1 rounded font-bold no-print">
+                <div className={`text-white px-6 py-4 flex justify-between items-center bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4IiBoZWlnaHQ9IjgiPgo8cmVjdCB3aWR0aD0iOCIgaGVpZ2h0PSI4IiBmaWxsPSIjYjQ1MzA5IiBmaWxsLW9wYWNpdHk9IjAuMSI+PC9yZWN0Pgo8cGF0aCBkPSJNMCAwTDggOFpNOCAwTDAgOFoiIHN0cm9rZT0iI2Q5NzcwNiIgc3Ryb2tlLW9wYWNpdHk9IjAuNCI+PC9wYXRoPgo8L3N2Zz4=')] ${
+                  booking.status === 'confirmed' ? 'bg-green-600' : 
+                  booking.status === 'rejected' ? 'bg-red-600' : 'bg-yellow-600'
+                }`}>
+                  <h3 className="font-bold text-lg tracking-wide">GANESH TEMPLE E-DARSHAN PASS</h3>
+                  <span className={`text-xs bg-white px-2 py-1 rounded font-bold no-print ${
+                    booking.status === 'confirmed' ? 'text-green-700' : 
+                    booking.status === 'rejected' ? 'text-red-700' : 'text-yellow-700'
+                  }`}>
                     {booking.status.toUpperCase()}
                   </span>
                 </div>
@@ -133,13 +162,54 @@ const MyBookings = () => {
                     </div>
                   </div>
                   
-                  <div className="mt-6 pt-4 border-t border-gray-100 flex items-center justify-between">
+                  <div className="mt-6 pt-4 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="text-sm font-medium text-gray-600">
                       Admit: 1 Person
                     </div>
-                    <button className="text-saffron-600 hover:text-saffron-800 text-sm font-semibold flex items-center transition no-print" onClick={() => handlePrint(booking._id)}>
-                      Print Ticket 
-                    </button>
+                    <div className="flex gap-3 no-print items-center">
+                      {rescheduleData.bookingId === booking._id ? (
+                        <div className="flex gap-2 items-center w-full sm:w-auto">
+                          <select 
+                            className="text-sm border rounded p-1 flex-1"
+                            onChange={(e) => {
+                              if(e.target.value) handleReschedule(booking._id, e.target.value);
+                            }}
+                          >
+                            <option value="">Select new slot...</option>
+                            {allSlots.filter(s => {
+                              if(!rescheduleData.dateStr || !s.date) return false;
+                              const bDate = new Date(rescheduleData.dateStr);
+                              const sDate = new Date(s.date);
+                              const diffDays = Math.abs(sDate - bDate) / (1000 * 60 * 60 * 24);
+                              return diffDays <= 2 && s.bookedCount < s.maxVisitors && s._id !== booking.slot._id;
+                            }).map(s => (
+                              <option key={s._id} value={s._id}>{new Date(s.date).toLocaleDateString()} - {s.time}</option>
+                            ))}
+                          </select>
+                          <button onClick={() => setRescheduleData({bookingId: null})} className="text-xs text-gray-500 underline">Cancel</button>
+                        </div>
+                      ) : (
+                        <>
+                          {booking.status !== 'cancelled' && (
+                            <button 
+                              className="text-blue-600 hover:text-blue-800 text-sm font-semibold flex items-center transition"
+                              onClick={() => setRescheduleData({ bookingId: booking._id, dateStr: booking.slot?.date })}
+                            >
+                              Reschedule
+                            </button>
+                          )}
+                          {booking.status === 'confirmed' ? (
+                            <button className="text-saffron-600 hover:text-saffron-800 text-sm font-semibold flex items-center transition" onClick={() => handlePrint(booking._id)}>
+                              Print Ticket 
+                            </button>
+                          ) : (
+                            <span className="text-sm font-semibold text-gray-500 italic">
+                              {booking.status === 'pending' ? 'Awaiting Approval' : booking.status === 'rejected' ? 'Rejected' : 'Cancelled'}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>

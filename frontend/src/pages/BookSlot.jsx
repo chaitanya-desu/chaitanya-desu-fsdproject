@@ -53,7 +53,7 @@ const BookSlot = () => {
   const confirmBooking = async (slotId, type, price) => {
     try {
       await axios.post('/bookings', { slotId, ticketType: type, price });
-      toast.success('Slot booked successfully!');
+      toast.success('Slot requested! Awaiting admin approval.');
       fetchSlots(); // Refresh capacity
       navigate('/my-bookings');
     } catch (error) {
